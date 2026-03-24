@@ -74,6 +74,10 @@ export enum WorkerResponseType {
 
 export type WorkerRequest<T, P> = {
     readonly messageId: number;
+    // Port ID is used when a database worker serves
+    // multiple clients, such as in a shared web worker
+    // set to zero in all other cases
+    readonly portId: number;
     readonly type: T;
     readonly data: P;
 };
@@ -81,6 +85,8 @@ export type WorkerRequest<T, P> = {
 export type WorkerResponse<T, P> = {
     readonly messageId: number;
     readonly requestId: number;
+    // Taken from a WorkerRequest
+    readonly portId: number;
     readonly type: T;
     readonly data: P;
 };
@@ -91,8 +97,8 @@ export class WorkerTask<T, D, P> {
     readonly type: T;
     readonly data: D;
     promise: Promise<P>;
-    promiseResolver: (value: P | PromiseLike<P>) => void = () => {};
-    promiseRejecter: (value: any) => void = () => {};
+    promiseResolver: (value: P | PromiseLike<P>) => void = () => { };
+    promiseRejecter: (value: any) => void = () => { };
 
     constructor(type: T, data: D) {
         this.type = type;
@@ -126,9 +132,9 @@ export type WorkerRequestVariant =
     | WorkerRequest<WorkerRequestType.GET_VERSION, null>
     | WorkerRequest<WorkerRequestType.GLOB_FILE_INFOS, string>
     | WorkerRequest<
-          WorkerRequestType.INSERT_ARROW_FROM_IPC_STREAM,
-          [number, Uint8Array, ArrowInsertOptions | undefined]
-      >
+        WorkerRequestType.INSERT_ARROW_FROM_IPC_STREAM,
+        [number, Uint8Array, ArrowInsertOptions | undefined]
+    >
     | WorkerRequest<WorkerRequestType.INSERT_CSV_FROM_PATH, [number, string, CSVInsertOptions]>
     | WorkerRequest<WorkerRequestType.INSERT_JSON_FROM_PATH, [number, string, JSONInsertOptions]>
     | WorkerRequest<WorkerRequestType.INSTANTIATE, [string, string | null]>
@@ -186,10 +192,10 @@ export type WorkerTaskVariant =
     | WorkerTask<WorkerRequestType.GET_TABLE_NAMES, [number, string], string[]>
     | WorkerTask<WorkerRequestType.GET_VERSION, null, string>
     | WorkerTask<
-          WorkerRequestType.INSERT_ARROW_FROM_IPC_STREAM,
-          [number, Uint8Array, ArrowInsertOptions | undefined],
-          null
-      >
+        WorkerRequestType.INSERT_ARROW_FROM_IPC_STREAM,
+        [number, Uint8Array, ArrowInsertOptions | undefined],
+        null
+    >
     | WorkerTask<WorkerRequestType.INSERT_CSV_FROM_PATH, [number, string, CSVInsertOptions], null>
     | WorkerTask<WorkerRequestType.INSERT_JSON_FROM_PATH, [number, string, JSONInsertOptions], null>
     | WorkerTask<WorkerRequestType.INSTANTIATE, [string, string | null], null>

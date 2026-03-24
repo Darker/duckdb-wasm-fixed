@@ -25,6 +25,12 @@ fs.copyFile(
     './duckdb-browser-eh.worker.js.map',
     printErr,
 );
+fs.copyFile(path.resolve(DUCKDB_DIST, 'duckdb-browser-eh.shared-worker.js'), './duckdb-browser-eh.shared-worker.js', printErr);
+fs.copyFile(
+    path.resolve(DUCKDB_DIST, 'duckdb-browser-eh.shared-worker.js.map'),
+    './duckdb-browser-eh.shared-worker.js.map',
+    printErr,
+);
 fs.copyFile(path.resolve(DUCKDB_DIST, 'duckdb-browser-coi.worker.js'), './duckdb-browser-coi.worker.js', printErr);
 fs.copyFile(
     path.resolve(DUCKDB_DIST, 'duckdb-browser-coi.worker.js.map'),

@@ -17,17 +17,31 @@ class WebWorker extends AsyncDuckDBDispatcher {
         pthreadWorkerURL: string | null,
         progress: (p: InstantiationProgress) => void,
     ): Promise<DuckDBBindings> {
-        const bindings = new DuckDB(this, BROWSER_RUNTIME, mainModuleURL, pthreadWorkerURL);
-        return await bindings.instantiate(progress);
+        try {
+            const bindings = new DuckDB(this, BROWSER_RUNTIME, mainModuleURL, pthreadWorkerURL);
+            return await bindings.instantiate(progress);
+        }
+        catch (e) {
+            console.error(e);
+            globalThis.postMessage({ type: "ERROR", error: String(e) });
+            throw e;
+        }
     }
+}
+
+globalThis.onerror = function (e) {
+    console.error(e);
+    globalThis.postMessage({ type: "ERROR", error: String(e) });
 }
 
 /** Register the worker */
 export function registerWorker(): void {
     const api = new WebWorker();
     globalThis.onmessage = async (event: MessageEvent<WorkerRequestVariant>) => {
+        console.log("MESSAGE: ", event.data);
         await api.onMessage(event.data);
     };
 }
 
 registerWorker();
+globalThis.postMessage({ type: "HELLO" });

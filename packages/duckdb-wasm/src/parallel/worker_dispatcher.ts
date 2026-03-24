@@ -26,6 +26,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                 requestId: 0,
                 type: WorkerResponseType.LOG,
                 data: entry,
+                portId: 0
             },
             [],
         );
@@ -39,6 +40,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                 requestId: request.messageId,
                 type: WorkerResponseType.OK,
                 data: null,
+                portId: request.portId
             },
             [],
         );
@@ -59,6 +61,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                 requestId: request.messageId,
                 type: WorkerResponseType.ERROR,
                 data: obj,
+                portId: request.portId
             },
             [],
         );
@@ -84,6 +87,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                                 requestId: request.messageId,
                                 type: WorkerResponseType.INSTANTIATE_PROGRESS,
                                 data: p,
+                                portId: request.portId
                             },
                             [],
                         );
@@ -114,6 +118,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.VERSION_STRING,
                             data: this._bindings.getVersion(),
+                            portId: request.portId
                         },
                         [],
                     );
@@ -125,6 +130,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.FEATURE_FLAGS,
                             data: this._bindings.getFeatureFlags(),
+                            portId: request.portId
                         },
                         [],
                     );
@@ -164,6 +170,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.CONNECTION_INFO,
                             data: conn.useUnsafe((_, c) => c),
+                            portId: request.portId
                         },
                         [],
                     );
@@ -181,6 +188,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.PREPARED_STATEMENT_ID,
                             data: result,
+                            portId: request.portId
                         },
                         [],
                     );
@@ -199,6 +207,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.QUERY_RESULT,
                             data: result,
+                            portId: request.portId
                         },
                         [result.buffer],
                     );
@@ -212,6 +221,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.QUERY_RESULT,
                             data: result,
+                            portId: request.portId
                         },
                         [result.buffer],
                     );
@@ -225,6 +235,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.QUERY_RESULT_HEADER,
                             data: result,
+                            portId: request.portId
                         },
                         [result.buffer],
                     );
@@ -242,6 +253,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.QUERY_RESULT_HEADER_OR_NULL,
                             data: result,
+                            portId: request.portId
                         },
                         transfer,
                     );
@@ -259,6 +271,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.QUERY_RESULT_HEADER_OR_NULL,
                             data: result,
+                            portId: request.portId
                         },
                         transfer,
                     );
@@ -272,6 +285,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.SUCCESS,
                             data: result,
+                            portId: request.portId
                         },
                         [],
                     );
@@ -286,6 +300,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.QUERY_RESULT_CHUNK,
                             data: result,
+                            portId: request.portId
                         },
                         transfer,
                     );
@@ -299,6 +314,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.TABLE_NAMES,
                             data: result,
+                            portId: request.portId
                         },
                         [],
                     );
@@ -312,6 +328,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.FILE_INFOS,
                             data: infos,
+                            portId: request.portId
                         },
                         [],
                     );
@@ -351,6 +368,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.FILE_BUFFER,
                             data: buffer,
+                            portId: request.portId
                         },
                         [],
                     );
@@ -373,6 +391,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.FILE_STATISTICS,
                             data: this._bindings.exportFileStatistics(request.data),
+                            portId: request.portId
                         },
                         [],
                     );
@@ -401,6 +420,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                             requestId: request.messageId,
                             type: WorkerResponseType.SCRIPT_TOKENS,
                             data: result,
+                            portId: request.portId
                         },
                         [],
                     );
