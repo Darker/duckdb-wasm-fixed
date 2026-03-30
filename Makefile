@@ -63,10 +63,10 @@ build/data:
 	${ROOT_DIR}/scripts/generate_tpch_sqlite.sh 0.1
 	${ROOT_DIR}/scripts/generate_tpch_sqlite.sh 0.25
 	${ROOT_DIR}/scripts/generate_tpch_sqlite.sh 0.5
-	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.01
-	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.1
-	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.25
-	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.5
+# 	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.01
+# 	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.1
+# 	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.25
+# 	${ROOT_DIR}/scripts/generate_tpch_duckdb.sh 0.5
 	touch build/data
 
 # Compile the core in debug mode

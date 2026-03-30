@@ -6,6 +6,8 @@ import { InstantiationProgress } from '../bindings/progress';
 export abstract class AsyncDuckDBDispatcher implements Logger {
     /** The bindings */
     protected _bindings: DuckDBBindings | null = null;
+    /** Even though instantiate is curently idempotent, we might want to avoid duplicate calls */
+    protected _bindingsInProgress = false;
     /** The next message id */
     protected _nextMessageId = 0;
 
@@ -80,6 +82,7 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                     this.failWith(request, new Error('duckdb already initialized'));
                 }
                 try {
+                    this._bindingsInProgress = true;
                     this._bindings = await this.instantiate(request.data[0], request.data[1], p => {
                         this.postMessage(
                             {
@@ -98,6 +101,22 @@ export abstract class AsyncDuckDBDispatcher implements Logger {
                     this._bindings = null;
                     this.failWith(request, e);
                 }
+                return;
+            case WorkerRequestType.GET_INIT_STATUS:
+                this.postMessage(
+                    {
+                        messageId: this._nextMessageId++,
+                        requestId: request.messageId,
+                        type: WorkerResponseType.INIT_STATUS,
+                        data: {
+                            instantiated: !!this._bindings,
+                            instantiating: this._bindingsInProgress,
+                            open: false
+                        },
+                        portId: request.portId
+                    },
+                    [],
+                );
                 return;
             default:
                 break;

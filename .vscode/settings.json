@@ -8,10 +8,11 @@
     "files.insertFinalNewline": true,
     "rust-analyzer.procMacro.enable": true,
     "rust-analyzer.checkOnSave.command": "clippy",
-
     /* CMake source directory */
     "cmake.sourceDirectory": "${workspaceFolder}/lib",
-
+    "clangd.arguments": [
+        "--compile-commands-dir=${workspaceFolder}/build/Debug"
+    ],
     /* Completion & Watcher */
     "files.watcherExclude": {
         "**/.cache": true,
@@ -36,10 +37,12 @@
         "**/.emscripten_cache": true,
         "**/lib/build": true
     },
-
     /* Eslint */
-    "eslint.workingDirectories": ["./packages/duckdb-wasm", "./packages/benchmarks", "./packages/duckdb-wasm-shell"],
-
+    "eslint.workingDirectories": [
+        "./packages/duckdb-wasm",
+        "./packages/benchmarks",
+        "./packages/duckdb-wasm-shell"
+    ],
     /* Language settings */
     "[javascript]": {
         "editor.defaultFormatter": "esbenp.prettier-vscode"

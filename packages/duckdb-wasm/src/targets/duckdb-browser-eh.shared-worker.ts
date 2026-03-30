@@ -7,6 +7,7 @@ import { BROWSER_RUNTIME } from '../bindings/runtime_browser';
 import { InstantiationProgress } from '../bindings/progress';
 import { LogEvent, LogLevel, LogOrigin, LogTopic } from '../log';
 
+console.log("worker loaded");
 
 declare const self: SharedWorkerGlobalScope;
 declare const globalThis: SharedWorkerGlobalScope;
@@ -19,7 +20,10 @@ class PortMapping {
         readonly portId: number,
         readonly port: MessagePort,
         readonly listener: WorkerMessageListener
-    ) { }
+    ) {
+        this.port.addEventListener("message", listener);
+        this.port.start();
+    }
 }
 
 /** The duckdb worker API for web workers */
@@ -29,27 +33,25 @@ class SharedWebWorker extends AsyncDuckDBDispatcher {
     private nextPortId = 0;
     constructor() {
         super();
-
+        globalThis.onerror = (e) => {
+            console.error(e.error);
+            this.broadcastWorkerError(String(e.error));
+        }
     }
 
     public async onMessage(request: WorkerRequestVariant) {
         await super.onMessage(request);
     }
 
-    public async onNativeMessage(request: MessageEvent<WorkerRequestVariant>) {
+    public async onNativeMessage(request: MessageEvent<WorkerRequestVariant>, portId: number) {
         // find port
-        const sourcePort = request.ports[0];
-        let newWorkerRequest = null;
-        for (const [id, mapping] of this.portMapping.entries()) {
-            if (mapping.port === sourcePort) {
-                // WorkerRequestVariant is immutable
-                newWorkerRequest = { ...request.data, portId: mapping.portId };
-                break;
-            }
-        }
-        if (newWorkerRequest === null) {
+        const sourcePort = this.portMapping.get(portId);
+        console.log("Message received: ", request.data);
+        const newWorkerRequest = { ...request.data, portId };
+
+        if (!sourcePort) {
             this.broadcastWorkerError(
-                "Failed to find a port based on message port value",
+                "Failed to find port #" + portId,
                 request.data.messageId
             );
             return null;
@@ -60,8 +62,9 @@ class SharedWebWorker extends AsyncDuckDBDispatcher {
     public registerPort(port: MessagePort) {
         const portId = ++this.nextPortId;
         this.portMapping.set(portId,
-            new PortMapping(portId, port, async (msg) => { await this.onNativeMessage(msg) })
+            new PortMapping(portId, port, async (msg) => { await this.onNativeMessage(msg, portId) })
         );
+        console.log("New port registered as: ", portId);
     }
 
 
@@ -69,6 +72,7 @@ class SharedWebWorker extends AsyncDuckDBDispatcher {
     protected postMessage(response: WorkerResponseVariant, transfer: ArrayBuffer[]) {
         // for now, treat 0 as broadcast
         if (response.portId === 0 || response.portId === undefined) {
+            console.log("Response lacks port ID, sending a broadcast: ", response);
             for (const mapping of this.portMapping.values()) {
                 mapping.port.postMessage(response, transfer);
             }
@@ -76,6 +80,7 @@ class SharedWebWorker extends AsyncDuckDBDispatcher {
         else {
             const port = this.portMapping.get(response.portId);
             if (port) {
+                console.log("Response to " + port.portId + ": ", response);
                 port.port.postMessage(response, transfer);
             }
             else {
@@ -111,24 +116,30 @@ class SharedWebWorker extends AsyncDuckDBDispatcher {
         pthreadWorkerURL: string | null,
         progress: (p: InstantiationProgress) => void,
     ): Promise<DuckDBBindings> {
-        const bindings = new DuckDB(this, BROWSER_RUNTIME, mainModuleURL, pthreadWorkerURL);
-        return await bindings.instantiate(progress);
+        try {
+            const bindings = new DuckDB(this, BROWSER_RUNTIME, mainModuleURL, pthreadWorkerURL);
+            return await bindings.instantiate(progress);
+        }
+        catch (e) {
+            console.error(e);
+            this.broadcastWorkerError(String(e));
+            throw e;
+        }
     }
 }
 
 /** Register the worker */
 export function registerWorker(): void {
+    console.log("registerWorker()");
     const api = new SharedWebWorker();
-
 
     globalThis.onconnect = (event: MessageEvent<WorkerRequestVariant>) => {
         const port = event.source;
-        if (port) {
+        console.log("Connect", event.source);
+        if (event.ports[0]) {
             api.registerPort(event.ports[0]);
         }
     };
-
-
 }
 
 registerWorker();

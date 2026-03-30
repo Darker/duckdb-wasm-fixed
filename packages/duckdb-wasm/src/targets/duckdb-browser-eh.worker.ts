@@ -38,7 +38,6 @@ globalThis.onerror = function (e) {
 export function registerWorker(): void {
     const api = new WebWorker();
     globalThis.onmessage = async (event: MessageEvent<WorkerRequestVariant>) => {
-        console.log("MESSAGE: ", event.data);
         await api.onMessage(event.data);
     };
 }

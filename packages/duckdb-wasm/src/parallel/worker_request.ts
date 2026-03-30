@@ -25,6 +25,7 @@ export enum WorkerRequestType {
     EXPORT_FILE_STATISTICS = 'EXPORT_FILE_STATISTICS',
     FETCH_QUERY_RESULTS = 'FETCH_QUERY_RESULTS',
     FLUSH_FILES = 'FLUSH_FILES',
+    GET_INIT_STATUS = 'GET_INIT_STATUS',
     GET_FEATURE_FLAGS = 'GET_FEATURE_FLAGS',
     GET_TABLE_NAMES = 'GET_TABLE_NAMES',
     GET_VERSION = 'GET_VERSION',
@@ -55,6 +56,7 @@ export enum WorkerResponseType {
     FILE_INFOS = 'FILE_INFOS',
     FILE_SIZE = 'FILE_SIZE',
     FILE_STATISTICS = 'FILE_STATISTICS',
+    INIT_STATUS = 'INIT_STATUS',
     INSTANTIATE_PROGRESS = 'INSTANTIATE_PROGRESS',
     LOG = 'LOG',
     PROGRESS_UPDATE = 'PROGRESS_UPDATE',
@@ -112,6 +114,12 @@ export class WorkerTask<T, D, P> {
     }
 }
 
+export type DbInitStatus = {
+    instantiating: boolean,
+    instantiated: boolean,
+    open: boolean
+};
+
 export type WorkerRequestVariant =
     | WorkerRequest<WorkerRequestType.CLOSE_PREPARED, [ConnectionID, StatementID]>
     | WorkerRequest<WorkerRequestType.CANCEL_PENDING_QUERY, number>
@@ -128,6 +136,7 @@ export type WorkerRequestVariant =
     | WorkerRequest<WorkerRequestType.FETCH_QUERY_RESULTS, number>
     | WorkerRequest<WorkerRequestType.FLUSH_FILES, null>
     | WorkerRequest<WorkerRequestType.GET_FEATURE_FLAGS, null>
+    | WorkerRequest<WorkerRequestType.GET_INIT_STATUS, null>
     | WorkerRequest<WorkerRequestType.GET_TABLE_NAMES, [number, string]>
     | WorkerRequest<WorkerRequestType.GET_VERSION, null>
     | WorkerRequest<WorkerRequestType.GLOB_FILE_INFOS, string>
@@ -159,6 +168,7 @@ export type WorkerResponseVariant =
     | WorkerResponse<WorkerResponseType.FILE_INFOS, WebFile[]>
     | WorkerResponse<WorkerResponseType.FILE_SIZE, number>
     | WorkerResponse<WorkerResponseType.FILE_STATISTICS, FileStatistics>
+    | WorkerResponse<WorkerResponseType.INIT_STATUS, DbInitStatus>
     | WorkerResponse<WorkerResponseType.INSTANTIATE_PROGRESS, InstantiationProgress>
     | WorkerResponse<WorkerResponseType.LOG, LogEntryVariant>
     | WorkerResponse<WorkerResponseType.PROGRESS_UPDATE, ProgressEntry>
@@ -189,6 +199,7 @@ export type WorkerTaskVariant =
     | WorkerTask<WorkerRequestType.FETCH_QUERY_RESULTS, ConnectionID, Uint8Array | null>
     | WorkerTask<WorkerRequestType.FLUSH_FILES, null, null>
     | WorkerTask<WorkerRequestType.GET_FEATURE_FLAGS, null, number>
+    | WorkerTask<WorkerRequestType.GET_INIT_STATUS, null, DbInitStatus>
     | WorkerTask<WorkerRequestType.GET_TABLE_NAMES, [number, string], string[]>
     | WorkerTask<WorkerRequestType.GET_VERSION, null, string>
     | WorkerTask<

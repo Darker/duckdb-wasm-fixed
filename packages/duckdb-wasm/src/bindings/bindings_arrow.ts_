@@ -1,0 +1,288 @@
+import * as arrow from 'apache-arrow';
+
+function encodeQueryParameters1(params: any[]): Uint8Array {
+    // Build the schema based on parameter types
+    const fields: arrow.Field[] = [];
+    const children: arrow.Data[] = [];
+
+    for (let i = 0; i < params.length; i++) {
+        const param = params[i];
+
+        if (typeof param === 'bigint') {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Int64()));
+            children.push(arrow.makeData({
+                type: new arrow.Int64(),
+                data: new BigInt64Array([param]),
+            }));
+        } else if (typeof param === 'number') {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Float64()));
+            children.push(arrow.makeData({
+                type: new arrow.Float64(),
+                data: new Float64Array([param]),
+            }));
+        } else if (typeof param === 'string') {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Utf8()));
+            const utf8Builder = new arrow.Utf8Builder();
+            utf8Builder.append(param);
+            utf8Builder.finish();
+            children.push(utf8Builder.flush()[0].data);
+        } else if (param === null) {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Null()));
+            children.push(arrow.makeData({
+                type: new arrow.Null(),
+            }));
+        }
+    }
+
+    // Create a struct array (one row with N columns)
+    const structData = arrow.makeData({
+        type: new arrow.Struct(fields),
+        children: children,
+        length: 1,
+    });
+
+    // Create schema and record batch
+    const schema = new arrow.Schema(fields);
+    const batch = new arrow.RecordBatch(schema, 1, children);
+
+    // Convert to IPC stream format
+    const table = new arrow.Table(schema, [batch]);
+    return arrow.tableToIPC(table, 'stream');
+}
+
+// Usage
+const params = [123456789123456789n, 'hello', 42];
+const buffer = encodeQueryParameters(params);
+// Send buffer to WASM side
+
+
+function encodeQueryParameters(params: any[]): Uint8Array {
+    const fields: arrow.Field[] = [];
+    const children: arrow.Data[] = [];
+
+    for (let i = 0; i < params.length; i++) {
+        const param = params[i];
+
+        if (typeof param === 'bigint') {
+            // Check size to determine best type
+            if (param >= -(2n ** 63n) && param < 2n ** 63n) {
+                // Fits in Int64
+                fields.push(new arrow.Field(`param_${i}`, new arrow.Int64()));
+                children.push(arrow.makeData({
+                    type: new arrow.Int64(),
+                    data: new BigInt64Array([param]),
+                }));
+            } else if (param >= 0n && param < 2n ** 64n) {
+                // Fits in UInt64
+                fields.push(new arrow.Field(`param_${i}`, new arrow.UInt64()));
+                children.push(arrow.makeData({
+                    type: new arrow.UInt64(),
+                    data: new BigUint64Array([param]),
+                }));
+            } else {
+                // Use Decimal128 for HUGEINT (128-bit)
+                // Decimal128 can represent up to ±1.7976931348623157e+38
+                fields.push(new arrow.Field(`param_${i}`, new arrow.Decimal128(38, 0)));
+                const decimal = arrow.Decimal128.fromString(param.toString());
+                children.push(arrow.makeData({
+                    type: new arrow.Decimal128(38, 0),
+                    data: [decimal],
+                }));
+            }
+        } else if (typeof param === 'number') {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Float64()));
+            children.push(arrow.makeData({
+                type: new arrow.Float64(),
+                data: new Float64Array([param]),
+            }));
+        } else if (typeof param === 'string') {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Utf8()));
+            const utf8Builder = new arrow.Utf8Builder();
+            utf8Builder.append(param);
+            utf8Builder.finish();
+            children.push(utf8Builder.flush()[0].data);
+        } else if (param === null) {
+            fields.push(new arrow.Field(`param_${i}`, new arrow.Null()));
+            children.push(arrow.makeData({
+                type: new arrow.Null(),
+            }));
+        }
+    }
+
+    const schema = new arrow.Schema(fields);
+    const batch = new arrow.RecordBatch(schema, 1, children);
+    const table = new arrow.Table(schema, [batch]);
+    return arrow.tableToIPC(table, 'stream');
+}
+
+// Usage
+const params = [
+    123456789012345678901234567890n,  // HUGEINT (128-bit)
+    9223372036854775807n,             // Int64
+    18446744073709551615n,            // UInt64
+];
+const buffer = encodeQueryParameters(params);
+
+
+/// Execute a prepared statement with Arrow IPC stream parameters and return full result
+arrow:: Result < std:: shared_ptr < arrow:: Buffer >> RunPreparedStatement(size_t statement_id,
+    nonstd:: span <const uint8_t> args_buffer);
+/// Execute a prepared statement with Arrow IPC stream parameters and stream result
+arrow:: Result < std:: shared_ptr < arrow:: Buffer >> SendPreparedStatement(size_t statement_id,
+    nonstd:: span <const uint8_t> args_buffer);
+
+private:
+/// Execute a prepared statement with Arrow IPC stream parameters
+arrow:: Result < duckdb:: unique_ptr < duckdb:: QueryResult >> ExecutePreparedStatement(
+    size_t statement_id, nonstd:: span <const uint8_t> args_buffer);
+
+void duckdb_web_prepared_send(WASMResponse * packed, ConnectionHdl connHdl, size_t statement_id, 
+                               const uint8_t* args_buffer, size_t args_buffer_len) {
+    auto c = reinterpret_cast < WebDB:: Connection *> (connHdl);
+    auto r = c -> SendPreparedStatement(statement_id,
+    nonstd:: span <const uint8_t> (args_buffer, args_buffer_len));
+    WASMResponseBuffer:: Get().Store(* packed, std:: move(r));
+}
+
+void duckdb_web_prepared_run(WASMResponse * packed, ConnectionHdl connHdl, size_t statement_id,
+                             const uint8_t* args_buffer, size_t args_buffer_len) {
+    auto c = reinterpret_cast < WebDB:: Connection *> (connHdl);
+    auto r = c -> RunPreparedStatement(statement_id,
+    nonstd:: span <const uint8_t> (args_buffer, args_buffer_len));
+    WASMResponseBuffer:: Get().Store(* packed, std:: move(r));
+}
+
+
+arrow:: Result < duckdb:: unique_ptr < duckdb:: QueryResult >> WebDB:: Connection:: ExecutePreparedStatement(
+    size_t statement_id, nonstd:: span <const uint8_t> args_buffer) {
+    try {
+        auto stmt = prepared_statements_.find(statement_id);
+        if (stmt == prepared_statements_.end())
+            return arrow::Status{ arrow:: StatusCode:: KeyError, "No prepared statement found with ID" };
+
+        // Decode Arrow IPC stream
+        auto arrow_buffer = std:: make_shared<ArrowIPCStreamBuffer>();
+        auto decoder = BufferingArrowIPCStreamDecoder(arrow_buffer);
+
+        ARROW_RETURN_NOT_OK(decoder.Consume(arrow:: Buffer:: Wrap(args_buffer.data(), args_buffer.size())));
+
+        // Get the schema and batches
+        if (arrow_buffer -> batches().empty()) {
+            return arrow::Status{ arrow:: StatusCode:: Invalid, "No record batches in Arrow stream" };
+        }
+        
+        auto batch = arrow_buffer -> batches()[0];
+        if (batch -> num_rows() != 1) {
+            return arrow::Status{
+                arrow:: StatusCode:: Invalid,
+                    "Expected exactly 1 row in parameter batch, got " + std:: to_string(batch -> num_rows())
+            };
+        }
+
+        // Extract values from the first (and only) row
+        duckdb:: vector < duckdb:: Value > values;
+        for (int col_idx = 0; col_idx < batch -> num_columns(); ++col_idx) {
+            auto array = batch -> column(col_idx);
+            auto type = array -> type();
+
+            // Extract value from row 0
+            if (array -> IsNull(0)) {
+                values.emplace_back(nullptr);
+            } else {
+                switch (type -> id()) {
+                    case arrow:: Type:: BOOL: {
+                        auto bool_array = std:: dynamic_pointer_cast < arrow:: BooleanArray > (array);
+                        values.emplace_back(bool_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: INT8: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: Int8Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: INT16: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: Int16Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: INT32: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: Int32Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: INT64: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: Int64Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: UINT8: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: UInt8Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: UINT16: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: UInt16Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: UINT32: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: UInt32Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: UINT64: {
+                        auto int_array = std:: dynamic_pointer_cast < arrow:: UInt64Array > (array);
+                        values.emplace_back(int_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: FLOAT: {
+                        auto float_array = std:: dynamic_pointer_cast < arrow:: FloatArray > (array);
+                        values.emplace_back(float_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: DOUBLE: {
+                        auto double_array = std:: dynamic_pointer_cast < arrow:: DoubleArray > (array);
+                        values.emplace_back(double_array -> Value(0));
+                        break;
+                    }
+                    case arrow:: Type:: STRING: {
+                        auto string_array = std:: dynamic_pointer_cast < arrow:: StringArray > (array);
+                        auto str = string_array -> GetString(0);
+                        values.emplace_back(duckdb:: string_t(str));
+                        break;
+                    }
+                    case arrow:: Type:: LARGE_STRING: {
+                        auto string_array = std:: dynamic_pointer_cast < arrow:: LargeStringArray > (array);
+                        auto str = string_array -> GetString(0);
+                        values.emplace_back(duckdb:: string_t(str));
+                        break;
+                    }
+                    case arrow:: Type:: DECIMAL128: {
+                        auto decimal_array = std:: dynamic_pointer_cast < arrow:: Decimal128Array > (array);
+                        auto decimal = decimal_array -> GetValue(0);
+                        values.emplace_back(duckdb:: Value(duckdb:: Decimal128(decimal.ToBytes("le"))));
+                        break;
+                    }
+                    case arrow:: Type:: DECIMAL256: {
+                        auto decimal_array = std:: dynamic_pointer_cast < arrow:: Decimal256Array > (array);
+                        auto decimal = decimal_array -> GetValue(0);
+                        values.emplace_back(duckdb:: Value(duckdb:: Decimal128(decimal.ToBytes("le"))));
+                        break;
+                    }
+                    default:
+                        return arrow::Status{
+                            arrow:: StatusCode:: NotImplemented,
+                                "Unsupported Arrow type for parameter: " + type -> ToString()
+                        };
+                }
+            }
+        }
+
+        auto result = stmt -> second -> Execute(values);
+        if (result -> HasError())
+            return arrow::Status{ arrow:: StatusCode:: ExecutionError, std:: move(result -> GetError()) };
+        return result;
+    } catch (const std:: exception& e) {
+        return arrow::Status{ arrow:: StatusCode:: ExecutionError, e.what() };
+    }
+}

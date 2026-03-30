@@ -6,6 +6,7 @@ import {
     WorkerTask,
     ConnectionID,
     WorkerTaskReturnType,
+    DbInitStatus,
 } from './worker_request';
 import { AsyncDuckDBBindings } from './async_bindings_interface';
 import { Logger } from '../log';
@@ -44,7 +45,7 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
     /** The promise for the worker shutdown */
     protected _workerShutdownPromise: Promise<null> | null = null;
     /** Make the worker as terminated */
-    protected _workerShutdownResolver: (value: PromiseLike<null> | null) => void = () => {};
+    protected _workerShutdownResolver: (value: PromiseLike<null> | null) => void = () => { };
 
     /** The next message id */
     protected _nextMessageId = 0;
@@ -93,7 +94,7 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         this._worker = null;
         this._workerShutdownResolver(null);
         this._workerShutdownPromise = null;
-        this._workerShutdownResolver = () => {};
+        this._workerShutdownResolver = () => { };
     }
 
     /** Kill the worker */
@@ -103,7 +104,7 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         //await this._workerShutdownPromise; TODO deadlocking in karma?
         this._worker = null;
         this._workerShutdownPromise = null;
-        this._workerShutdownResolver = () => {};
+        this._workerShutdownResolver = () => { };
     }
 
     /** Post a task */
@@ -112,7 +113,7 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         transfer: ArrayBuffer[] = [],
     ): Promise<WorkerTaskReturnType<W>> {
         if (!this._worker) {
-            console.error('cannot send a message since the worker is not set!:' + task.type+"," + task.data);
+            console.error('cannot send a message since the worker is not set!:' + task.type + "," + task.data);
             return undefined as any;
         }
         const mid = this._nextMessageId++;
@@ -201,6 +202,13 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
             case WorkerRequestType.INSTANTIATE:
                 this._onInstantiationProgress = [];
                 if (response.type == WorkerResponseType.OK) {
+                    task.promiseResolver(response.data);
+                    return;
+                }
+                break;
+            case WorkerRequestType.GET_INIT_STATUS:
+                this._onInstantiationProgress = [];
+                if (response.type == WorkerResponseType.INIT_STATUS) {
                     task.promiseResolver(response.data);
                     return;
                 }
@@ -350,11 +358,19 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         return await this.postTask(task);
     }
 
-    /** Open the database */
+    public async initStatus(): Promise<DbInitStatus> {
+        const task = new WorkerTask<WorkerRequestType.GET_INIT_STATUS, null, DbInitStatus>(
+            WorkerRequestType.GET_INIT_STATUS,
+            null
+        );
+        return await this.postTask(task);
+    }
+
+    /** Instantiate the worker's bindings */
     public async instantiate(
         mainModuleURL: string,
         pthreadWorkerURL: string | null = null,
-        progress: (progress: InstantiationProgress) => void = _p => {},
+        progress: (progress: InstantiationProgress) => void = _p => { },
     ): Promise<null> {
         this._onInstantiationProgress.push(progress);
         const task = new WorkerTask<WorkerRequestType.INSTANTIATE, [string, string | null], null>(
@@ -418,12 +434,12 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
 
     /** Run a query */
     public async runQuery(conn: ConnectionID, text: string): Promise<Uint8Array> {
-        if( this.shouldOPFSFileHandling() ){
+        if (this.shouldOPFSFileHandling()) {
             const files = await this.registerOPFSFileFromSQL(text);
             try {
                 return await this._runQueryAsync(conn, text);
             } finally {
-                if( files.length > 0 ){
+                if (files.length > 0) {
                     await this.dropFiles(files);
                 }
             }
@@ -446,12 +462,12 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         text: string,
         allowStreamResult: boolean = false,
     ): Promise<Uint8Array | null> {
-        if( this.shouldOPFSFileHandling() ){
+        if (this.shouldOPFSFileHandling()) {
             const files = await this.registerOPFSFileFromSQL(text);
             try {
                 return await this._startPendingQueryAsync(conn, text, allowStreamResult);
             } finally {
-                if( files.length > 0 ){
+                if (files.length > 0) {
                     await this.dropFiles(files);
                 }
             }
@@ -707,8 +723,8 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         await this.postTask(task);
     }
 
-    private shouldOPFSFileHandling():boolean {
-        if( isOPFSProtocol(this.config.path ?? "")){
+    private shouldOPFSFileHandling(): boolean {
+        if (isOPFSProtocol(this.config.path ?? "")) {
             return this.config.opfs?.fileHandling == "auto";
         }
         return false;

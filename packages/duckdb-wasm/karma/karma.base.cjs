@@ -59,9 +59,14 @@ module.exports = function (config) {
                 ],
             },
         },
+        reporters: ['progress', 'html'],
+        htmlReporter: {
+            outputDir: 'karma_html',
+            reportName: 'summary'
+        },
         specReporter: {
             maxLogLines: 5,
-            suppressErrorSummary: true,
+            suppressErrorSummary: false,
             suppressFailed: false,
             suppressPassed: false,
             suppressSkipped: true,

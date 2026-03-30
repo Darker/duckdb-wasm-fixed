@@ -172,7 +172,13 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
     /** Prepare a file handle that could only be acquired aschronously */
     async prepareDBFileHandle(dbPath: string, protocol: DuckDBDataProtocol): Promise<PreparedDBFileHandle[]> {
         if (protocol === DuckDBDataProtocol.BROWSER_FSACCESS && this.prepareFileHandles) {
-            const filePaths = [dbPath, `${dbPath}.wal`];
+            // Prepare handles for the main database file, WAL file, and potential checkpoint files
+            // that DuckDB may create during WAL recovery
+            const filePaths = [
+                dbPath,
+                `${dbPath}.wal`,
+                `${dbPath}.wal.checkpoint`,
+            ];
             return this.prepareFileHandles(filePaths, protocol);
         }
         throw new Error(`Unsupported protocol ${protocol} for path ${dbPath} with protocol ${protocol}`);
